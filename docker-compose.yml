@@ -1,10 +1,77 @@
 services:
-  mysql:
+  db:
     image: mysql:8.0
     environment:
-      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_ROOT_PASSWORD: telemetry_root_password
+      MYSQL_DATABASE: telemetry_db
       MYSQL_USER: telemetry_user
       MYSQL_PASSWORD: telemetry_password
-      MYSQL_DATABASE: telemetry_db
+      TZ: America/Vancouver
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "-u", "telemetry_user", "-ptelemetry_password", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  storage:
+    build:
+      context: storage/
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: mysql+pymysql://telemetry_user:telemetry_password@db:3306/telemetry_db
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  receiver:
+    build:
+      context: server-telemetry-receiver/
+      dockerfile: Dockerfile
+    environment:
+      STORAGE_SERVICE_URL: http://storage:8090
     ports:
-      - "3307:3306"
+      - "8080:8080"
+    depends_on:
+      storage:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  processing:
+    build:
+      context: ./processing
+      dockerfile: Dockerfile
+    ports:
+      - "8100:8100"
+    environment:
+      STORAGE_SERVICE_URL: http://storage:8090
+      STATS_FILE_PATH: /app/data/stats.json
+      POLL_INTERVAL_SECONDS: 5
+    volumes:
+      - processing_data:/app/data
+    depends_on:
+      storage:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8100/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  db_data:
+  processing_data:

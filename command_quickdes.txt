@@ -1,0 +1,3 @@
+Invoke-RestMethod -Uri "http://localhost:8080/reports/cpu" -Method POST -Headers @{"Content-Type"="application/json"} -Body '{"server_id":"a8098c1a-f86e-11da-bd1a-00112444be1e","cpu_utilization_pct":58.2,"timestamp":"2026-10-05T21:00:00Z","core_count":8}'
+Invoke-RestMethod -Uri "http://localhost:8080/reports/disk-latency" -Method POST -Headers @{"Content-Type"="application/json"} -Body '{"server_id":"a8098c1a-f86e-11da-bd1a-00112444be1e","mount_point":"/var/log","read_latency_ms":3.45,"timestamp":"2026-10-05T21:00:00Z"}'
+docker compose exec mysql mysql -u telemetry_user -ptelemetry_password telemetry_db -e "SELECT id, server_id, cpu_utilization_pct, trace_id, date_created FROM cpu_reports;"

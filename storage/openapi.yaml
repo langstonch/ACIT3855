@@ -5,7 +5,47 @@ info:
   version: 1.0.0
 
 paths:
+  /status:
+    get:
+      summary: Health check
+      operationId: app.get_status
+      description: Returns service health status for container healthchecks.
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    example: OK
+
   /reports/cpu:
+    get:
+      summary: Retrieve CPU utilization reports
+      operationId: app.get_cpu_reports
+      description: Returns CPU telemetry records ordered by date_created, optionally filtered after a given insertion timestamp.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Only return records with date_created greater than this timestamp.
+      responses:
+        '200':
+          description: List of CPU reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CpuReport'
     post:
       summary: Ingest CPU utilization metric
       operationId: app.report_cpu_usage
@@ -23,6 +63,27 @@ paths:
           description: Invalid input or missing fields
 
   /reports/disk-latency:
+    get:
+      summary: Retrieve Disk Latency reports
+      operationId: app.get_disk_latency_reports
+      description: Returns disk latency telemetry records ordered by date_created, optionally filtered after a given insertion timestamp.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Only return records with date_created greater than this timestamp.
+      responses:
+        '200':
+          description: List of disk latency reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DiskLatencyReport'
     post:
       summary: Ingest Disk Latency metric
       operationId: app.report_disk_latency
@@ -41,6 +102,28 @@ paths:
 
 components:
   schemas:
+    CpuReport:
+      type: object
+      properties:
+        id:
+          type: integer
+        server_id:
+          type: string
+          format: uuid
+        cpu_utilization_pct:
+          type: number
+        core_count:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+        trace_id:
+          type: integer
+          format: int64
+        date_created:
+          type: string
+          format: date-time
+
     CpuUsageReport:
       type: object
       required:
@@ -80,6 +163,8 @@ components:
         - mount_point
         - trace_id
       properties:
+        id:
+          type: integer
         server_id:
           type: string
           format: uuid
@@ -99,3 +184,6 @@ components:
           type: integer
           format: int64
           example: 1728182400000000000
+        date_created:
+          type: string
+          format: date-time

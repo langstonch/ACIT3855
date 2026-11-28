@@ -5,6 +5,25 @@ info:
   version: 1.0.0
 
 paths:
+  /status:
+    get:
+      summary: Health check
+      operationId: receiver.get_status
+      description: Returns service health status for container healthchecks.
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    example: OK
+
   /reports/cpu:
     post:
       summary: Ingest CPU utilization metric

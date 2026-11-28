@@ -1,5 +1,6 @@
 import logging
 import logging.config
+import os
 import time
 from pathlib import Path
 
@@ -9,12 +10,15 @@ import yaml
 from connexion import NoContent
 from starlette.responses import RedirectResponse
 
-STORAGE_SERVICE_URL = "http://localhost:8090"
+STORAGE_SERVICE_URL = os.getenv("STORAGE_SERVICE_URL", "http://localhost:8090")
 
 with Path(__file__).with_name("log_conf.yml").open(encoding="utf-8") as log_file:
     logging.config.dictConfig(yaml.safe_load(log_file))
 
 logger = logging.getLogger("receiver")
+
+def get_status():
+    return {"status": "OK"}, 200
 
 def report_cpu_usage(body):
     trace_id = time.time_ns()

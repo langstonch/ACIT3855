@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: Telemetry Processing API
+  description: Polls storage for telemetry events and exposes cumulative statistics.
+  version: 1.0.0
+
+paths:
+  /status:
+    get:
+      summary: Health check
+      operationId: app.get_status
+      description: Returns service health status for container healthchecks.
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    example: OK
+
+  /stats:
+    get:
+      summary: Retrieve cumulative telemetry statistics
+      operationId: app.get_stats
+      description: Returns the latest processed telemetry statistics.
+      responses:
+        '200':
+          description: Current telemetry statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryStats'
+
+components:
+  schemas:
+    TelemetryStats:
+      type: object
+      required:
+        - total_cpu_reports
+        - max_cpu_utilization
+        - last_cpu_timestamp
+        - total_disk_reports
+        - max_read_latency_ms
+        - last_disk_timestamp
+        - last_updated
+      properties:
+        total_cpu_reports:
+          type: integer
+          example: 42
+        max_cpu_utilization:
+          type: number
+          format: float
+          example: 97.5
+        last_cpu_timestamp:
+          type: string
+          format: date-time
+          example: "2026-10-27T15:30:00.123456Z"
+        total_disk_reports:
+          type: integer
+          example: 40
+        max_read_latency_ms:
+          type: number
+          format: float
+          example: 12.75
+        last_disk_timestamp:
+          type: string
+          format: date-time
+          example: "2026-10-27T15:30:00.123456Z"
+        last_updated:
+          type: string
+          format: date-time
+          example: "2026-10-27T15:30:05.000000Z"
