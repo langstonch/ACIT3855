@@ -1,0 +1,191 @@
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: telemetry_root_password
+      MYSQL_DATABASE: telemetry_db
+      MYSQL_USER: telemetry_user
+      MYSQL_PASSWORD: telemetry_password
+      TZ: America/Vancouver
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "-u", "telemetry_user", "-ptelemetry_password", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  storage:
+    build:
+      context: storage/
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: mysql+pymysql://telemetry_user:telemetry_password@db:3306/telemetry_db
+    depends_on:
+      - db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  storage-worker:
+    build:
+      context: storage/
+      dockerfile: Dockerfile
+    command: ["python", "worker.py"]
+    stop_grace_period: 10s
+    environment:
+      DATABASE_URL: mysql+pymysql://telemetry_user:telemetry_password@db:3306/telemetry_db
+      KAFKA_BROKER: redpanda:9092
+      KAFKA_TOPIC_CPU: cpu_reports
+      KAFKA_TOPIC_DISK: disk_latency_reports
+    depends_on:
+      - db
+      - redpanda
+
+  receiver:
+    build:
+      context: server-telemetry-receiver/
+      dockerfile: Dockerfile
+    environment:
+      KAFKA_BROKER: redpanda:9092
+      KAFKA_TOPIC_CPU: cpu_reports
+      KAFKA_TOPIC_DISK: disk_latency_reports
+    ports:
+      - "8080:8080"
+    depends_on:
+      - redpanda
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+
+
+  processing:
+    build:
+      context: ./processing
+      dockerfile: Dockerfile
+    ports:
+      - "8100:8100"
+    environment:
+      STORAGE_SERVICE_URL: http://storage:8090
+      STATS_FILE_PATH: /app/data/stats.json
+      POLL_INTERVAL_SECONDS: 5
+    volumes:
+      - processing_data:/app/data
+    depends_on:
+      - storage
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8100/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.1.10
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr
+      - internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr
+      - internal://redpanda:8082,external://localhost:18082
+      - --schema-registry-addr
+      - internal://0.0.0.0:8081,external://0.0.0.0:18081
+      - --rpc-addr
+      - redpanda:33145
+      - --advertise-rpc-addr
+      - redpanda:33145
+      - --mode
+      - dev-container
+      - --smp
+      - "1"
+      - --default-log-level=info
+      - --set
+      - redpanda.auto_create_topics_enabled=true
+    volumes:
+      - redpanda:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redpanda-console:
+    image: docker.redpanda.com/redpandadata/console:v3.7.4
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - 'echo "$$CONSOLE_CONFIG_FILE" > /tmp/config.yml; /app/console'
+    environment:
+      CONFIG_FILEPATH: /tmp/config.yml
+      CONSOLE_CONFIG_FILE: |
+        kafka:
+          brokers: ["redpanda:9092"]
+        schemaRegistry:
+          enabled: true
+          urls: ["http://redpanda:8081"]
+        redpanda:
+          adminApi:
+            enabled: true
+            urls: ["http://redpanda:9644"]
+    ports:
+      - "8085:8080"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  loki:
+    image: grafana/loki:latest
+    ports:
+      - "3100:3100"
+
+  alloy:
+    image: grafana/alloy:latest
+    ports:
+      - "12345:12345"
+    volumes:
+      - ./observability/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:13.1.3
+    ports:
+      - "3000:3000"
+    environment:
+      GF_INSTALL_PLUGINS: yesoreyeram-infinity-datasource
+      GF_SECURITY_ADMIN_PASSWORD: password
+    volumes:
+      - grafana-storage:/var/lib/grafana
+
+volumes:
+  db_data:
+  processing_data:
+  redpanda:
+  grafana-storage:

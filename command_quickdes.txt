@@ -1,0 +1,5 @@
+docker compose logs -f receiver storage storage-worker processing
+
+Invoke-RestMethod http://localhost:8100/stats
+
+docker compose exec db mysql -u telemetry_user -ptelemetry_password telemetry_db -e "SELECT COUNT(*) FROM cpu_reports; SELECT COUNT(*) FROM disk_latency_reports;"

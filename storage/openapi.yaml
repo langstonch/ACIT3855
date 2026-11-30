@@ -1,91 +1,138 @@
 openapi: 3.0.3
 info:
-  title: Server Telemetry Receiver API
-  description: Ingests CPU utilization and disk latency health events from server nodes.
+  title: Server Telemetry Storage API
+  description: Serves stored CPU utilization and disk latency telemetry for downstream consumers.
   version: 1.0.0
 
 paths:
-  /reports/cpu:
-    post:
-      summary: Ingest CPU utilization metric
-      operationId: app.report_cpu_usage
-      description: Receives CPU telemetry data from a node agent.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CpuUsageReport'
+  /status:
+    get:
+      summary: Health check
+      operationId: app.get_status
+      description: Returns service health status for container healthchecks.
       responses:
-        '201':
-          description: CPU metric successfully received
-        '400':
-          description: Invalid input or missing fields
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    example: OK
+
+  /reports/cpu:
+    get:
+      summary: Retrieve CPU utilization reports
+      operationId: app.get_cpu_reports
+      description: Returns CPU telemetry records ordered by date_created, optionally filtered after a given insertion timestamp.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Only return records with date_created greater than this timestamp.
+      responses:
+        '200':
+          description: List of CPU reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CpuReport'
+        '503':
+          description: Database temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableError'
 
   /reports/disk-latency:
-    post:
-      summary: Ingest Disk Latency metric
-      operationId: app.report_disk_latency
-      description: Receives disk I/O latency telemetry data from a node agent.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DiskLatencyReport'
+    get:
+      summary: Retrieve Disk Latency reports
+      operationId: app.get_disk_latency_reports
+      description: Returns disk latency telemetry records ordered by date_created, optionally filtered after a given insertion timestamp.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Only return records with date_created greater than this timestamp.
       responses:
-        '201':
-          description: Disk latency metric successfully received
-        '400':
-          description: Invalid input or missing fields
+        '200':
+          description: List of disk latency reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DiskLatencyReport'
+        '503':
+          description: Database temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableError'
 
 components:
   schemas:
-    CpuUsageReport:
+    ServiceUnavailableError:
       type: object
       required:
-        - server_id
-        - cpu_utilization_pct
-        - timestamp
-        - core_count
+        - error
       properties:
+        error:
+          type: string
+          example: Database temporarily unavailable
+
+    CpuReport:
+      type: object
+      properties:
+        id:
+          type: integer
         server_id:
           type: string
           format: uuid
-          example: "a8098c1a-f86e-11da-bd1a-00112444be1e"
         cpu_utilization_pct:
           type: number
-          minimum: 0.0
-          maximum: 100.0
-          example: 42.5
+        core_count:
+          type: integer
         timestamp:
           type: string
           format: date-time
-          example: "2026-09-08T09:30:00Z"
-        core_count:
+        trace_id:
           type: integer
-          example: 8
+          format: int64
+        date_created:
+          type: string
+          format: date-time
 
     DiskLatencyReport:
       type: object
-      required:
-        - server_id
-        - read_latency_ms
-        - timestamp
-        - mount_point
       properties:
+        id:
+          type: integer
         server_id:
           type: string
           format: uuid
-          example: "a8098c1a-f86e-11da-bd1a-00112444be1e"
         read_latency_ms:
           type: number
-          minimum: 0.0
-          example: 3.45
         timestamp:
           type: string
           format: date-time
-          example: "2026-09-08T09:30:00Z"
         mount_point:
           type: string
-          example: "/var/log"
+        trace_id:
+          type: integer
+          format: int64
+        date_created:
+          type: string
+          format: date-time

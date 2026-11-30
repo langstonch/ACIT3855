@@ -1,0 +1,3 @@
+2026-10-06 09:04:39,808 receiver INFO Received 'cpu_usage' event | trace_id: 1791302679808516000
+2026-10-06 09:06:05,177 receiver INFO Received 'cpu_usage' event | trace_id: 1791302765177722200
+2026-10-06 09:10:51,272 receiver INFO Received 'cpu_usage' event | trace_id: 1791303051272218400
