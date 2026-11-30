@@ -36,9 +36,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TelemetryStats'
+        '503':
+          description: Statistics temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableError'
 
 components:
   schemas:
+    ServiceUnavailableError:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: Statistics temporarily unavailable
+
     TelemetryStats:
       type: object
       required:

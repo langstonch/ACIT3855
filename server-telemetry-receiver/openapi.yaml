@@ -40,6 +40,12 @@ paths:
           description: CPU metric successfully received
         '400':
           description: Invalid input or missing fields
+        '503':
+          description: Kafka service temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableError'
 
   /reports/disk-latency:
     post:
@@ -57,9 +63,24 @@ paths:
           description: Disk latency metric successfully received
         '400':
           description: Invalid input or missing fields
+        '503':
+          description: Kafka service temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableError'
 
 components:
   schemas:
+    ServiceUnavailableError:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: Kafka service temporarily unavailable
+
     CpuUsageReport:
       type: object
       required:

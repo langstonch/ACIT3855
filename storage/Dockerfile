@@ -11,7 +11,8 @@ RUN pip install --no-cache-dir \
     "connexion[swagger-ui]>=3.0" \
     sqlalchemy \
     pymysql \
-    pyyaml
+    pyyaml \
+    confluent-kafka
 
 COPY . /app
 

@@ -1,0 +1,4 @@
+connexion[uvicorn]>=3.0
+connexion[swagger-ui]>=3.0
+aiokafka
+pyyaml

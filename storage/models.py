@@ -20,7 +20,7 @@ class CpuReport(Base):
     cpu_utilization_pct: Mapped[float] = mapped_column(Float)
     core_count: Mapped[int] = mapped_column(Integer)
     timestamp: Mapped[str] = mapped_column(String(50))
-    trace_id: Mapped[int] = mapped_column(BigInteger)
+    trace_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
     date_created: Mapped[datetime] = mapped_column(
         DateTime(6), default=lambda: datetime.now(UTC).replace(tzinfo=None)
     )
@@ -44,7 +44,7 @@ class DiskLatencyReport(Base):
     read_latency_ms: Mapped[float] = mapped_column(Float)
     timestamp: Mapped[str] = mapped_column(String(50))
     mount_point: Mapped[str] = mapped_column(String(50))
-    trace_id: Mapped[int] = mapped_column(BigInteger)
+    trace_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
     date_created: Mapped[datetime] = mapped_column(
         DateTime(6), default=lambda: datetime.now(UTC).replace(tzinfo=None)
     )

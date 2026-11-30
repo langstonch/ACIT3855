@@ -111,10 +111,16 @@ async def stats_loop():
         POLL_INTERVAL_SECONDS,
         STATS_FILE_PATH,
     )
+
+    try:
+        stats = load_stats()
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("Could not load stats file at startup (%s); using defaults", exc)
+        stats = default_stats()
+
     async with httpx.AsyncClient(timeout=5.0) as client:
         while True:
             logger.info("Polling storage for new telemetry events")
-            stats = load_stats()
             try:
                 cpu_events = await fetch_reports(
                     client, "/reports/cpu", stats["last_cpu_timestamp"]
@@ -132,13 +138,31 @@ async def stats_loop():
                     stats = update_cpu_stats(stats, cpu_events)
                     stats = update_disk_stats(stats, disk_events)
                     stats["last_updated"] = utc_now_iso()
-                    save_stats(stats)
+                    try:
+                        save_stats(stats)
+                    except OSError as exc:
+                        logger.warning(
+                            "Could not persist stats to disk (%s); keeping in-memory state",
+                            exc,
+                        )
                 elif not STATS_FILE_PATH.exists():
-                    save_stats(stats)
-            except httpx.HTTPError as exc:
-                logger.error("Network error while polling storage: %s", exc)
-            except Exception:
-                logger.exception("Unexpected error while updating statistics")
+                    try:
+                        save_stats(stats)
+                    except OSError as exc:
+                        logger.warning(
+                            "Could not initialize stats file (%s); keeping in-memory state",
+                            exc,
+                        )
+            except (httpx.RequestError, httpx.HTTPStatusError) as exc:
+                logger.warning(
+                    "Storage unavailable; skipping poll cycle and preserving stats: %s",
+                    exc,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Unexpected stats loop error; skipping poll cycle and preserving stats: %s",
+                    exc,
+                )
 
             await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
@@ -157,7 +181,11 @@ async def lifespan(app):
 
 
 def get_stats():
-    return load_stats(), 200
+    try:
+        return load_stats(), 200
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("Statistics temporarily unavailable: %s", exc)
+        return {"error": "Statistics temporarily unavailable"}, 503
 
 
 def get_status():

@@ -9,7 +9,7 @@ RUN apt-get update \
 RUN pip install --no-cache-dir \
     "connexion[uvicorn]>=3.0" \
     "connexion[swagger-ui]>=3.0" \
-    requests \
+    aiokafka \
     pyyaml
 
 COPY . /app
