@@ -2,6 +2,6 @@ global:
   scrape_interval: 5s
 
 scrape_configs:
-  - job_name: redpanda
+  - job_name: 'redpanda'
     static_configs:
-      - targets: ["redpanda:9644"]
+      - targets: ['redpanda:9644']
